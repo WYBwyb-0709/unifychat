@@ -1,0 +1,16 @@
+# Rust
+target/
+**/*.rs.bk
+
+# Tauri / 前端
+node_modules/
+dist/bundle/
+
+# IDE
+.vscode/
+.idea/
+
+# 本地调试产物
+*.db
+*.db-wal
+*.log

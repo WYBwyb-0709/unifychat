@@ -1,0 +1,4 @@
+{"type":"user","message":{"role":"user","content":"帮我搭一个 React 项目"},"timestamp":"2026-11-15T10:00:00Z","cwd":"D:\\work\\my-app"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"好的，我来创建项目结构。"},{"type":"tool_use","name":"create_file","input":{"path":"package.json"}}]},"timestamp":"2026-11-15T10:00:05Z"}
+{"type":"user","message":{"role":"user","content":"继续，加上路由"},"timestamp":"2026-11-15T10:05:00Z"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"已添加 react-router 配置。"}]},"timestamp":"2026-11-15T10:05:10Z"}

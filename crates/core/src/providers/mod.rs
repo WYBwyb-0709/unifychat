@@ -1,0 +1,72 @@
+//! Provider 统一接口与四个工具适配器
+pub mod codebuddy;
+pub mod dsh;
+pub mod opencode;
+pub mod trae;
+
+use crate::common::Message;
+use serde::Serialize;
+
+pub const CODEBUDDY: &str = "codebuddy";
+pub const TRAE: &str = "trae";
+pub const DSH: &str = "dsh";
+pub const OPENCODE: &str = "opencode";
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SessionMeta {
+    pub id: String, // "{provider}:{nativeId}"
+    pub provider: &'static str,
+    pub native_id: String,
+    pub project_path: String,
+    pub title: String,
+    pub started_at: Option<i64>,
+    pub updated_at: Option<i64>,
+    pub message_count: usize,
+    pub source: &'static str, // local | cloud
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LaunchSpec {
+    pub exe: String,
+    pub args: Vec<String>,
+    pub cwd: Option<String>,
+    pub needs_terminal: bool,
+    #[serde(default)]
+    pub gui_only: bool,
+    #[serde(default)]
+    pub session_title: Option<String>,
+    /// headless 注入时通过 stdin 喂入的内容（上下文 + 任务）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stdin: Option<String>,
+}
+
+impl LaunchSpec {
+    pub fn with_stdin(mut self, bundle: &str, task: &str) -> Self {
+        self.stdin = Some(format!("{}\n\n请基于以上上下文继续：{}", bundle, task));
+        self
+    }
+}
+
+pub trait Provider: Send + Sync {
+    fn id(&self) -> &'static str;
+    fn label(&self) -> &'static str;
+    fn detect(&self) -> crate::paths::Availability;
+    fn list_sessions(&self) -> Vec<SessionMeta>;
+    fn read_session(&self, native_id: &str) -> Vec<Message>;
+    fn resume_spec(&self, meta: &SessionMeta) -> Option<LaunchSpec>;
+    fn inject_spec(&self, bundle: &str, task: &str, meta: Option<&SessionMeta>) -> Option<LaunchSpec>;
+}
+
+/// 四个适配器的统一注册入口
+pub fn all_providers() -> Vec<Box<dyn Provider>> {
+    vec![
+        Box::new(codebuddy::CodeBuddyProvider),
+        Box::new(trae::TraeProvider),
+        Box::new(dsh::DshProvider),
+        Box::new(opencode::OpenCodeProvider),
+    ]
+}
+
+pub fn provider_by_id(id: &str) -> Option<Box<dyn Provider>> {
+    all_providers().into_iter().find(|p| p.id() == id)
+}

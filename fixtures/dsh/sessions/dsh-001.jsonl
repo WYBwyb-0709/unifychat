@@ -1,0 +1,3 @@
+{"type":"prompt","role":"user","text":"用 Python 写一个爬虫","cwd":"D:\\work\\spider","timestamp":"2026-11-15T11:00:00Z"}
+{"type":"response","role":"assistant","text":"好的，使用 requests + BeautifulSoup…","timestamp":"2026-11-15T11:00:20Z"}
+{"type":"tool","role":"tool","name":"write_file","text":"spider.py 已写入","timestamp":"2026-11-15T11:00:30Z"}

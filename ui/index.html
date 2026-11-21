@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+<title>UnifyChat</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="logo">◆ UnifyChat</div>
+    <nav>
+      <button class="nav-btn active" data-view="sessions">💬 会话</button>
+      <button class="nav-btn" data-view="cloud">☁️ 云端文件</button>
+      <button class="nav-btn" data-view="migrate">🔀 迁移</button>
+      <button class="nav-btn" data-view="settings">⚙️ 设置</button>
+    </nav>
+    <div class="provider-status" id="providerStatus"></div>
+  </aside>
+
+  <main class="main">
+    <!-- 会话列表视图 -->
+    <section id="view-sessions" class="view active">
+      <div class="toolbar">
+        <input id="searchBox" type="search" placeholder="搜索全部会话内容…">
+        <select id="filterProvider">
+          <option value="">全部工具</option>
+          <option value="codebuddy">CodeBuddy</option>
+          <option value="trae">Trae</option>
+          <option value="dsh">DSH</option>
+          <option value="opencode">OpenCode</option>
+        </select>
+        <button id="btnRefresh" class="btn">刷新</button>
+      </div>
+      <div id="sessionList" class="session-list"></div>
+    </section>
+
+    <!-- 会话详情视图 -->
+    <section id="view-detail" class="view">
+      <div class="toolbar">
+        <button id="btnBack" class="btn ghost">← 返回</button>
+        <div id="detailTitle" class="detail-title"></div>
+      </div>
+      <div class="detail-actions">
+        <button id="btnResume" class="btn primary">▶ 在原工具中继续</button>
+        <button id="btnCopyCtx" class="btn">📋 复制上下文</button>
+        <button id="btnExport" class="btn">📄 导出 Markdown</button>
+        <select id="injectTarget">
+          <option value="">注入到…</option>
+          <option value="codebuddy">CodeBuddy</option>
+          <option value="dsh">DSH</option>
+          <option value="opencode">OpenCode</option>
+        </select>
+        <input id="injectTask" type="text" placeholder="续写任务（可选）">
+        <button id="btnInject" class="btn primary">注入</button>
+      </div>
+      <div id="cloudBanner"></div>
+      <div id="timeline" class="timeline"></div>
+    </section>
+
+    <!-- 云端文件视图 -->
+    <section id="view-cloud" class="view">
+      <div class="toolbar"><h2>云端文件</h2><button id="btnCloudRefresh" class="btn">刷新</button></div>
+      <div id="fileList" class="file-list"></div>
+    </section>
+
+    <!-- 迁移视图 -->
+    <section id="view-migrate" class="view">
+      <div class="toolbar"><h2>跨工具迁移</h2></div>
+      <p class="hint">在会话详情页点击「复制上下文」或「注入」，即可把 A 工具的对话带入 B 工具继续工作。</p>
+      <div id="migrateLog" class="migrate-log"></div>
+    </section>
+
+    <!-- 设置视图 -->
+    <section id="view-settings" class="view">
+      <div class="toolbar"><h2>设置</h2></div>
+      <div class="settings-form">
+        <label>Trae 数据库密钥（x'&lt;64位hex&gt;'，用于解密新版加密库）</label>
+        <input id="setTraeKey" type="password" placeholder="x'aabb…' 或 64 位 hex">
+        <label>codebuddy 命令</label>
+        <input id="setCmdCodebuddy" type="text" placeholder="codebuddy">
+        <label>opencode 命令</label>
+        <input id="setCmdOpencode" type="text" placeholder="opencode">
+        <label>dsh 命令</label>
+        <input id="setCmdDsh" type="text" placeholder="dsh">
+        <label>WorkBuddy Cookie（用于云端文件下载，可选）</label>
+        <input id="setWbCookie" type="password" placeholder="粘贴 Cookie">
+        <button id="btnSaveSettings" class="btn primary">保存设置</button>
+        <p class="hint">隐私说明：所有会话数据仅在本机处理，不会上传到任何第三方服务。注入操作会把上下文交给目标工具自身的模型服务。</p>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+# UnifyChat（Rust 版）—— 跨 AI 编程工具会话聚合器
+
+用 **Rust + Tauri** 重写的 UnifyChat（原 Electron/JS 版已保留在 `/workspace/unifychat` 作参考）。把电脑上 **WorkBuddy/CodeBuddy、Trae、DeepSeek Harness (DSH)、OpenCode** 四个 AI 编程工具的对话聚合到一个桌面应用：统一浏览/搜索、一键跳回原工具继续、跨工具迁移上下文、云端项目文件自动下载（含积分不足中断的用户选择处理）。
+
+## 为什么是 Rust
+
+- 会话解析/索引/搜索全在 Rust 原生线程中完成，无 Node/JS 运行时开销
+- `rusqlite`（bundled SQLite，带 FTS5）+ `aes/hmac/pbkdf2` 纯 Rust 加密实现，内存占用与启动速度远优于 Electron 方案
+- HTML 界面原样复用（仅少量 JS 胶水调 `invoke`），紫色主题不变
+
+## 快速开始
+
+```bash
+# 系统依赖（Linux）：libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+cargo build -p unifychat        # 编译
+cargo test -p unifychat-core    # 测试（15 项）
+cargo run -p unifychat          # 启动
+```
+
+Windows 打包：`cargo tauri build`（NSIS 安装包，targets 已在 tauri.conf.json 配置）。
+
+## 架构
+
+```
+crates/core/            纯 Rust 核心库（无 UI 依赖，可独立测试）
+├── common.rs           消息规范化（统一 Message/Role/Block 模型，手写 ISO8601 解析零 chrono）
+├── paths.rs            四工具数据路径（Windows 优先 + Config 覆盖）
+├── providers/
+│   ├── codebuddy.rs    ~/.codebuddy/projects/<URL编码项目>/<id>.jsonl
+│   ├── trae.rs         SQLCipher 加密库 + 旧版 state.vscdb 双模式（四级降级链）
+│   ├── dsh.rs          ~/.dsh/sessions/*.jsonl（宽松 schema）
+│   └── opencode.rs     opencode.db（列名嗅探）+ 旧版 JSON 双模式
+├── sqlcipher.rs        SQLCipher 4 纯 Rust 解密（AES-256-CBC + HMAC-SHA512 + PBKDF2，AES-NI 加速）
+├── store.rs            索引库：Mutex<Connection>（Connection 非 Sync）+ FTS5 + LIKE 中文兜底
+├── scanner.rs          后台线程 10s 增量扫描（先判增量再 upsert，避免误判）
+├── cloud.rs            云端识别 / 下载（ureq）/ 积分不足中断 → 用户四选（retry/partial/manual/ignore）
+├── resume.rs           LaunchSpec + Windows 新终端窗口启动
+└── migration.rs        ContextBundle（Markdown + front-matter）导出
+src-tauri/              Tauri 2 壳：15 个 IPC 命令 + 后台扫描线程 + 剪贴板/对话框插件
+ui/                     复用 HTML/CSS，app.js 胶水层（无 Tauri 时自动 mock，浏览器可预览）
+```
+
+## 与 Electron 版的差异
+
+| 项 | Electron/JS | Rust/Tauri |
+|---|---|---|
+| 运行时 | Node + Chromium | 原生（WebView 只跑 UI） |
+| 全文搜索 | LIKE（node:sqlite 无 FTS5） | **FTS5 + snippet 高亮**，CJK 短词 LIKE 兜底 |
+| SQLCipher | 纯 JS crypto | 纯 Rust（aes crate 走 AES-NI 硬件指令） |
+| 安装包 | ~150MB | ~10MB 级 |
+| 中文日期解析 | Date.parse | 零依赖手写 ISO8601 |
+
+## 测试结果（沙箱实测）
+
+- **15 项测试全通过**：11 单测（规范化/解密/索引/云端检测/迁移/跳回）+ 集成测试（四适配器真实 fixture + 扫描聚合 8 会话 + FTS 搜索 + resume spec）
+- **SQLCipher 端到端**：真 sqlcipher 4.5.6 加密库 → Rust 解密 → rusqlite 读出 → `integrity_check: ok`
+- **应用冒烟**：xvfb 无头运行 Tauri 二进制，fixture 数据 8 个会话全部聚合入库（含 Trae 加密库解密），后台扫描线程正常
+
+## 云端积分中断处理（用户需求）
+
+检测正文中的中断模式（积分不足/额度不足/insufficient credits 等）且无已下载产物时，会话详情页弹出选择卡片：
+- 🔄 重试下载（已充值后重新拉取）
+- 📦 下载已有部分
+- 🌐 打开云端页面手动导出（SOLO 无公开 API 的兜底，自动打开任务页）
+- 忽略
+
+## 在 Windows 上使用
+
+```powershell
+cargo tauri build   # 产出 NSIS 安装包
+```
+数据路径自动适配（`%APPDATA%\Trae CN\...`、`%USERPROFILE%\.codebuddy\...` 等）；Trae 新版加密库需在设置页粘贴密钥（`x'<64位hex>'`，MyToken 等社区工具可从内存提取一次）。开发/测试可用 `UNIFY_CODEBUDDY_HOME` 等环境变量重定向。
+
+## 隐私
+
+所有会话数据仅在本机处理与索引；注入操作会把上下文交给目标工具自身的模型服务（UI 已提示）；云端下载默认不自动触发。

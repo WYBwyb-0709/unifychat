@@ -1,0 +1,17 @@
+[package]
+name = "unifychat"
+version.workspace = true
+edition.workspace = true
+description = "UnifyChat - 跨 AI 编程工具会话聚合器（Tauri/Rust）"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-clipboard-manager = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+unifychat-core = { path = "../crates/core" }
