@@ -11,6 +11,7 @@
 
 pub mod cloud;
 pub mod common;
+pub mod keyfind;
 pub mod migration;
 pub mod paths;
 pub mod providers;

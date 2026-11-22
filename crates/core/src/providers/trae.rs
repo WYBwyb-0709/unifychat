@@ -45,14 +45,15 @@ impl Provider for TraeProvider {
     fn list_sessions(&self) -> Vec<SessionMeta> {
         let mut out = Vec::new();
         let cfg = crate::config();
+        let key = resolved_key(&cfg);
         for root in paths::trae_roots(&cfg) {
             if !root.exists() {
                 continue;
             }
             // ① 加密库（有密钥才可读）
-            if cfg.trae_key.is_some() {
+            if let Some(k) = &key {
                 for db in find_dbs(&root) {
-                    if let Ok(dec) = decrypt_cached(&db, Some(&cfg.trae_key.clone().unwrap_or_default())) {
+                    if let Ok(dec) = decrypt_cached(&db, Some(k)) {
                         out.extend(list_encrypted(&dec, &root));
                     }
                 }
@@ -67,13 +68,14 @@ impl Provider for TraeProvider {
 
     fn read_session(&self, native_id: &str) -> Vec<Message> {
         let cfg = crate::config();
+        let key = resolved_key(&cfg);
         for root in paths::trae_roots(&cfg) {
             if !root.exists() {
                 continue;
             }
-            if cfg.trae_key.is_some() {
+            if let Some(k) = &key {
                 for db in find_dbs(&root) {
-                    if let Ok(dec) = decrypt_cached(&db, cfg.trae_key.as_deref()) {
+                    if let Ok(dec) = decrypt_cached(&db, Some(k)) {
                         let msgs = read_encrypted_messages(&dec, native_id);
                         if !msgs.is_empty() {
                             return msgs;
@@ -118,6 +120,24 @@ impl Provider for TraeProvider {
     }
 }
 
+/// 密钥解析：显式配置优先，否则自动发现（缓存 → 进程内存扫描）
+/// 注意：调用方已持有 config() 的 MutexGuard，此处绝不能再调 config()（不可重入，会死锁）
+fn resolved_key(cfg: &crate::Config) -> Option<String> {
+    if let Some(k) = cfg.trae_key.clone() {
+        return Some(k);
+    }
+    for root in paths::trae_roots(cfg) {
+        let db = root.join("ModularData").join("ai-agent").join("database.db");
+        if db.exists() {
+            let cache = std::env::temp_dir().join("unifychat");
+            if let Ok(k) = crate::keyfind::resolve(&db, &cache) {
+                return Some(k);
+            }
+        }
+    }
+    None
+}
+
 fn find_dbs(root: &Path) -> Vec<PathBuf> {
     let dir = root.join("ModularData").join("ai-agent");
     let mut out = Vec::new();
@@ -150,12 +170,19 @@ fn find_vscdbs(root: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// 解密（带缓存）：以"临时目录/dec-<文件名>"为副本，mtime 更旧才重解
+/// 解密（带缓存）：以"临时目录/dec-<路径哈希>-<文件名>"为副本，mtime 更旧才重解
+/// 缓存名含完整路径哈希，避免不同目录下同名 db（如真实库与测试 fixture）缓存冲突
 fn decrypt_cached(db: &Path, key: Option<&str>) -> Result<PathBuf, String> {
     let Some(key) = key else { return Err("NEED_KEY".into()) };
     let tmp = std::env::temp_dir().join("unifychat-dec");
     std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-    let out = tmp.join(format!("dec-{}", db.file_name().unwrap_or_default().to_string_lossy()));
+    // 64 位 FNV-1a 路径哈希
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in db.to_string_lossy().as_bytes() {
+        h ^= *b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    let out = tmp.join(format!("dec-{:016x}-{}", h, db.file_name().unwrap_or_default().to_string_lossy()));
     if out.exists() {
         let src_mtime = std::fs::metadata(db).and_then(|m| m.modified()).ok();
         let dst_mtime = std::fs::metadata(&out).and_then(|m| m.modified()).ok();

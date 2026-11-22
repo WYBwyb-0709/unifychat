@@ -92,6 +92,20 @@ fn decrypt_page(raw_key: &[u8], enc: &[u8], iv: &[u8]) -> Vec<u8> {
     plain.to_vec()
 }
 
+/// 快速密钥验证：只读第一页做 HMAC 校验，不整库解密
+pub fn verify_key(db_path: &std::path::Path, key: &str) -> bool {
+    let Ok(raw_key) = normalize_key(key) else { return false };
+    let mut buf = [0u8; PAGE];
+    let Ok(mut f) = std::fs::File::open(db_path) else { return false };
+    use std::io::Read;
+    if f.read_exact(&mut buf).is_err() {
+        return false;
+    }
+    let salt = &buf[..SALT_LEN];
+    let hmac_key = derive_hmac_key(&raw_key, salt);
+    parse_page(&buf, 1, &hmac_key).is_ok()
+}
+
 /// 解密 SQLCipher 数据库到明文 SQLite 文件。Err 为用户可读的错误信息。
 pub fn decrypt_to(db_path: &std::path::Path, key: &str, out_path: &std::path::Path) -> Result<(), String> {
     let raw_key = normalize_key(key)?;
