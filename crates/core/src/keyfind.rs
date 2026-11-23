@@ -83,7 +83,7 @@ fn win_trae_processes() -> Vec<(u32, String)> {
     let mut out = Vec::new();
     unsafe {
         let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if snap == -1 {
+        if snap.is_null() || snap == windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE {
             return out;
         }
         let mut entry: PROCESSENTRY32W = std::mem::zeroed();
@@ -152,7 +152,7 @@ fn readable_regions(pid: u32) -> Vec<(u64, Vec<u8>)> {
     use windows_sys::Win32::Foundation::CloseHandle;
     use windows_sys::Win32::System::Diagnostics::Debug::ReadProcessMemory;
     use windows_sys::Win32::System::Memory::{
-        MemCommit, VirtualQueryEx, MEMORY_BASIC_INFORMATION, MEMORY_STATE,
+        MEM_COMMIT, VirtualQueryEx, MEMORY_BASIC_INFORMATION,
         PAGE_READWRITE, PAGE_WRITECOPY, PAGE_EXECUTE_READWRITE, PAGE_EXECUTE_WRITECOPY,
     };
     use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_INFORMATION, PROCESS_VM_READ};
@@ -170,9 +170,9 @@ fn readable_regions(pid: u32) -> Vec<(u64, Vec<u8>)> {
                 break;
             }
             let region_size = mbi.RegionSize as usize;
-            let state: MEMORY_STATE = mbi.State;
+            let state: u32 = mbi.State;
             let protect = mbi.Protect;
-            let readable = state == MemCommit
+            let readable = state == MEM_COMMIT
                 && matches!(protect, PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY);
             if readable && region_size <= MAX_REGION {
                 let mut buf = vec![0u8; region_size];
