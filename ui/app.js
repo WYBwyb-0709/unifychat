@@ -162,7 +162,6 @@ $('btnBack').addEventListener('click', () => { switchView('sessions'); refresh()
 
 // ---- 会话详情 ----
 // 调试：验证 pointer 事件是否到达 DOM（任何点击都短暂显示坐标横幅）
-document.addEventListener('mousedown', (ev) => showErr(`mousedown @ ${ev.clientX},${ev.clientY} on <${ev.target.tagName} class=${ev.target.className}>`), true);
 
 async function openDetail(id) {
   try {
