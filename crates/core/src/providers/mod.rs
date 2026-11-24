@@ -13,6 +13,7 @@ pub const DSH: &str = "dsh";
 pub const OPENCODE: &str = "opencode";
 
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SessionMeta {
     pub id: String, // "{provider}:{nativeId}"
     pub provider: &'static str,

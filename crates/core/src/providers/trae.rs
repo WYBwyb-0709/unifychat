@@ -229,6 +229,31 @@ pub(crate) fn list_encrypted(decrypted: &Path, _root: &Path) -> Vec<SessionMeta>
     let c_created = pick(&["created_at", "create_time", "start_time", "created"]);
     let c_updated = pick(&["updated_at", "update_time", "end_time", "updated"]);
 
+    // 消息计数：找消息表（有 session_id 列的 message/turn 类表），GROUP BY 统计填进 meta
+    let msg_counts: std::collections::HashMap<String, usize> = tables
+        .iter()
+        .filter(|t| {
+            let l = t.to_lowercase();
+            (l.contains("message") || l.contains("chat_msg") || l.contains("turn")) && !l.contains("session")
+        })
+        .filter_map(|t| {
+            let cols: Vec<String> = conn
+                .prepare(&format!("PRAGMA table_info(\"{t}\")"))
+                .and_then(|mut st| st.query_map([], |r| r.get::<_, String>(1)).map(|rows| rows.filter_map(Result::ok).collect()))
+                .unwrap_or_default();
+            let sid = ["session_id", "sessionid", "session"].iter().find(|c| cols.iter().any(|n| n.eq_ignore_ascii_case(c)))?;
+            let m: std::collections::HashMap<String, usize> = conn
+                .prepare(&format!("SELECT {sid}, COUNT(*) FROM \"{t}\" GROUP BY {sid}"))
+                .and_then(|mut st| {
+                    st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, usize>(1)?)))
+                        .map(|rows| rows.filter_map(Result::ok).collect())
+                })
+                .unwrap_or_default();
+            Some(m)
+        })
+        .next()
+        .unwrap_or_default();
+
     let sql = format!(
         "SELECT {id}, {title}, {proj}, {created}, {updated} FROM \"{t}\"",
         id = c_id,
@@ -252,6 +277,7 @@ pub(crate) fn list_encrypted(decrypted: &Path, _root: &Path) -> Vec<SessionMeta>
         let (id, title, proj, created, updated) = row;
         let Some(native_id) = id else { continue };
         let started = ts_to_ms(created);
+        let mcount = msg_counts.get(&native_id).copied().unwrap_or(0);
         out.push(SessionMeta {
             id: format!("{}:{}", TRAE, native_id),
             provider: TRAE,
@@ -260,7 +286,7 @@ pub(crate) fn list_encrypted(decrypted: &Path, _root: &Path) -> Vec<SessionMeta>
             title: title.filter(|t| !t.is_empty()).unwrap_or_else(|| "（无标题）".into()),
             started_at: started,
             updated_at: ts_to_ms(updated).or(started),
-            message_count: 0,
+            message_count: mcount,
             source: "local",
         });
     }

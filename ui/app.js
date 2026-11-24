@@ -161,15 +161,41 @@ $('btnRefresh').addEventListener('click', async () => { const d = await window.u
 $('btnBack').addEventListener('click', () => { switchView('sessions'); refresh(); });
 
 // ---- 会话详情 ----
+// 调试：验证 pointer 事件是否到达 DOM（任何点击都短暂显示坐标横幅）
+document.addEventListener('mousedown', (ev) => showErr(`mousedown @ ${ev.clientX},${ev.clientY} on <${ev.target.tagName} class=${ev.target.className}>`), true);
+
 async function openDetail(id) {
-  const data = await window.unify.getSession(id);
-  if (!data) return;
-  state.current = data;
-  $('detailTitle').textContent = data.session.title;
-  switchView('detail');
-  renderTimeline(data.messages);
-  renderCloudBanner(data);
+  try {
+    const data = await window.unify.getSession(id);
+    if (!data) { showErr(`打开会话失败：后端未返回数据 (id=${id})`); return; }
+    state.current = data;
+    $('detailTitle').textContent = data.session.title;
+    switchView('detail');
+    renderTimeline(data.messages);
+    renderCloudBanner(data);
+  } catch (e) {
+    showErr('打开会话出错：' + (e && e.message ? e.message : e));
+  }
 }
+
+// 顶部错误横幅（自动消失），便于发现被静默吞掉的异常
+function showErr(text) {
+  let bar = document.getElementById('errBar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'errBar';
+    bar.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#b3261e;color:#fff;padding:10px 16px;font-size:13px;z-index:9999;box-shadow:0 2px 8px rgba(0,0,0,.4)';
+    document.body.appendChild(bar);
+  }
+  bar.textContent = text;
+  clearTimeout(bar._t);
+  bar._t = setTimeout(() => bar.remove(), 6000);
+}
+
+window.addEventListener('unhandledrejection', (ev) => {
+  showErr('未处理的异常：' + (ev.reason && ev.reason.message ? ev.reason.message : String(ev.reason)));
+});
+window.addEventListener('error', (ev) => { showErr('脚本错误：' + ev.message); });
 
 function renderTimeline(messages) {
   const tl = $('timeline');

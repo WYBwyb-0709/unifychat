@@ -24,6 +24,7 @@ use std::sync::{Mutex, OnceLock};
 
 /// 全局配置（密钥 / 命令覆盖 / Cookie），由 UI 设置页写入
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Config {
     pub trae_key: Option<String>,
     pub cmd_codebuddy: Option<String>,

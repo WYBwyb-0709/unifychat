@@ -11,6 +11,7 @@ pub struct IndexStore {
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SearchHit {
     pub session: SessionMeta,
     pub seq: i64,
@@ -239,6 +240,7 @@ impl IndexStore {
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FileRecord {
     pub id: String,
     pub session_id: String,
