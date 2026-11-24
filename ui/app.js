@@ -38,10 +38,11 @@ else window.unify = makeInvokeApi();
 function createMockApi() {
   const now = Date.now();
   const sessions = [
-    { id: 'codebuddy:sess-a1', provider: 'codebuddy', nativeId: 'sess-a1', projectPath: 'D:\\work\\my-app', title: '帮我搭一个 React 项目', startedAt: now - 86400000, updatedAt: now - 3600000, messageCount: 4, cloudStatus: 'none' },
-    { id: 'dsh:dsh-001', provider: 'dsh', nativeId: 'dsh-001', projectPath: 'D:\\work\\spider', title: '用 Python 写一个爬虫', startedAt: now - 172800000, updatedAt: now - 7200000, messageCount: 3, cloudStatus: 'none' },
-    { id: 'opencode:oc-001', provider: 'opencode', nativeId: 'oc-001', projectPath: 'D:\\work\\api', title: '设计 REST API', startedAt: now - 432000000, updatedAt: now - 10800000, messageCount: 2, cloudStatus: 'none' },
-    { id: 'trae:trae-enc-1', provider: 'trae', nativeId: 'trae-enc-1', projectPath: 'D:\\work\\mall', title: 'SOLO：搭建商城后端（云端任务）', startedAt: now - 864000000, updatedAt: now - 1800000, messageCount: 2, cloudStatus: 'interrupted', cloudUrl: 'https://solo.trae.cn/task/123' },
+    { id: 'codebuddy:sess-a1', provider: 'codebuddy', nativeId: 'sess-a1', projectPath: 'D:\\work\\my-app', projectKind: 'workspace', title: '帮我搭一个 React 项目', startedAt: now - 86400000, updatedAt: now - 3600000, messageCount: 4, cloudStatus: 'none' },
+    { id: 'dsh:dsh-001', provider: 'dsh', nativeId: 'dsh-001', projectPath: 'D:\\work\\spider', projectKind: 'workspace', title: '用 Python 写一个爬虫', startedAt: now - 172800000, updatedAt: now - 7200000, messageCount: 3, cloudStatus: 'none' },
+    { id: 'opencode:oc-001', provider: 'opencode', nativeId: 'oc-001', projectPath: 'D:\\work\\api', projectKind: 'workspace', title: '设计 REST API', startedAt: now - 432000000, updatedAt: now - 10800000, messageCount: 2, cloudStatus: 'none' },
+    { id: 'trae:trae-enc-1', provider: 'trae', nativeId: 'trae-enc-1', projectPath: 'D:\\work\\mall', projectKind: 'workspace', title: 'SOLO：搭建商城后端（云端任务）', startedAt: now - 864000000, updatedAt: now - 1800000, messageCount: 2, cloudStatus: 'interrupted', cloudUrl: 'https://solo.trae.cn/task/123' },
+    { id: 'codebuddy:sess-wb1', provider: 'codebuddy', nativeId: 'sess-wb1', projectPath: 'D:\\work\\mall-admin', projectKind: 'project', projectName: '商城重构', title: '把商城首页的接口换成 v2', startedAt: now - 388800000, updatedAt: now - 7200000, messageCount: 4, cloudStatus: 'none' },
   ];
   const msgs = {
     'codebuddy:sess-a1': [
@@ -132,10 +133,12 @@ function renderSessions() {
     el.className = 'session-item';
     el.innerHTML = `
       <span class="badge ${s.provider}">${PROVIDER_LABEL[s.provider] || s.provider}</span>
-      ${s.cloudStatus && s.cloudStatus !== 'none' ? '<span class="badge cloud">☁ 云端</span>' : ''}
+      ${s.cloudStatus && s.cloudStatus !== 'none' ? '<span class="badge cloud">云端</span>' : ''}
       <div class="session-main">
         <div class="session-title">${esc(s.title)}</div>
-        <div class="session-meta">${esc(s.projectPath || '未知项目')} · ${s.messageCount || 0} 条 · ${fmtTime(s.updatedAt)}</div>
+        <div class="session-meta">${s.projectKind === 'project'
+          ? `<span class="pk">项目</span>${esc(s.projectName || '未命名项目')}`
+          : `<span class="pk">工作区</span>${esc(s.projectPath || '未知路径')}`} · ${s.messageCount || 0} 条 · ${fmtTime(s.updatedAt)}</div>
       </div>`;
     el.addEventListener('click', () => openDetail(s.id));
     list.appendChild(el);
@@ -205,7 +208,7 @@ function renderTimeline(messages) {
     el.className = 'msg ' + m.role;
     const roleLabel = m.role === 'user' ? '👤 用户' : m.role === 'assistant' ? '🤖 助手' : '🔧 工具';
     const toolBlocks = (m.blocks || []).filter((b) => b.type === 'tool_use')
-      .map((b) => `<div class="tool-block">⚙ ${esc(b.name)}(${esc(JSON.stringify(b.input || {}).slice(0, 120))}…)</div>`).join('');
+      .map((b) => `<div class="tool-block">${esc(b.name)}(${esc(JSON.stringify(b.input || {}).slice(0, 120))}…)</div>`).join('');
     el.innerHTML = `<div class="msg-role">${roleLabel}${m.ts ? ' · ' + fmtTime(m.ts) : ''}</div>${toolBlocks}<div>${esc(m.text || '')}</div>`;
     tl.appendChild(el);
   }
@@ -236,7 +239,7 @@ function renderCloudBanner(data) {
       });
     });
   } else if (data.session.cloudStatus === 'cloud' || cloudFiles.length) {
-    el.innerHTML = `<div class="cloud-banner ok"><div class="cb-title">☁️ 云端项目（已关联 ${cloudFiles.length} 个文件）</div></div>`;
+    el.innerHTML = `<div class="cloud-banner ok"><div class="cb-title">云端项目（已关联 ${cloudFiles.length} 个文件）</div></div>`;
   } else el.innerHTML = '';
 }
 

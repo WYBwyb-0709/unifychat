@@ -18,13 +18,26 @@ pub struct SessionMeta {
     pub id: String, // "{provider}:{nativeId}"
     pub provider: &'static str,
     pub native_id: String,
+    /// 工作区路径（kind=workspace 时有效）
     pub project_path: String,
+    /// 项目概念类型：
+    /// - "workspace": 本地开发工作区路径（Trae/OpenCode/DSH/CodeBuddy CLI——
+    ///   会话与打开的文件夹绑定）
+    /// - "project": 协作项目容器（WorkBuddy——项目是团队协作阵地上层，
+    ///   承载名称/指令/连接器/专家/技能，任务(会话)从属于项目）
+    pub project_kind: &'static str,
+    /// 协作项目名（kind=project 时有效）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_name: Option<String>,
     pub title: String,
     pub started_at: Option<i64>,
     pub updated_at: Option<i64>,
     pub message_count: usize,
     pub source: &'static str, // local | cloud
 }
+
+pub const PROJECT_WORKSPACE: &str = "workspace";
+pub const PROJECT_ORG: &str = "project";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct LaunchSpec {

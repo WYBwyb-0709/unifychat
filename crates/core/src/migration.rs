@@ -87,6 +87,8 @@ mod tests {
             provider: crate::providers::CODEBUDDY,
             native_id: "x".into(),
             project_path: "/p".into(),
+            project_kind: crate::providers::PROJECT_WORKSPACE,
+            project_name: None,
             title: "测试".into(),
             started_at: None,
             updated_at: None,

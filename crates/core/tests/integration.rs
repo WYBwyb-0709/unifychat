@@ -26,10 +26,17 @@ fn full_pipeline() {
     // ---- CodeBuddy ----
     let cb = provider_by_id(CODEBUDDY).unwrap();
     let sessions = cb.list_sessions();
-    assert_eq!(sessions.len(), 2, "codebuddy sessions");
+    assert_eq!(sessions.len(), 3, "codebuddy sessions");
     let s = sessions.iter().find(|x| x.native_id == "sess-a1").unwrap();
     assert!(s.title.contains("React"), "title: {}", s.title);
     assert_eq!(s.project_path, "D:\\work\\my-app");
+    assert_eq!(s.project_kind, "workspace", "CLI cwd 会话为工作区概念");
+    assert!(s.project_name.is_none());
+    // WorkBuddy 生态：行内带 projectName → 协作项目概念
+    let wb = sessions.iter().find(|x| x.native_id == "sess-wb1").unwrap();
+    assert_eq!(wb.project_kind, "project", "带 projectName 的会话为协作项目概念");
+    assert_eq!(wb.project_name.as_deref(), Some("商城重构"));
+    assert_eq!(wb.project_path, "D:\\work\\mall-admin");
     let msgs = cb.read_session("sess-a1");
     assert_eq!(msgs.len(), 4);
     assert!(msgs[1].text.contains("创建项目结构"));

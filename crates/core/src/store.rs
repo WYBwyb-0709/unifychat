@@ -27,7 +27,8 @@ impl IndexStore {
              CREATE TABLE IF NOT EXISTS sessions(
                id TEXT PRIMARY KEY, provider TEXT, native_id TEXT, project_path TEXT,
                title TEXT, started_at INTEGER, updated_at INTEGER, message_count INTEGER,
-               source TEXT DEFAULT 'local', cloud_status TEXT DEFAULT 'none', cloud_url TEXT
+               source TEXT DEFAULT 'local', cloud_status TEXT DEFAULT 'none', cloud_url TEXT,
+               project_kind TEXT DEFAULT 'workspace', project_name TEXT
              );
              CREATE TABLE IF NOT EXISTS messages(
                session_id TEXT, seq INTEGER, role TEXT, ts INTEGER, content_text TEXT,
@@ -46,6 +47,9 @@ impl IndexStore {
              CREATE INDEX IF NOT EXISTS idx_sess_prov ON sessions(provider);",
         )
         .map_err(|e| e.to_string())?;
+        // 旧库补列（幂等：列已存在则忽略）
+        let _ = conn.execute("ALTER TABLE sessions ADD COLUMN project_kind TEXT DEFAULT 'workspace'", []);
+        let _ = conn.execute("ALTER TABLE sessions ADD COLUMN project_name TEXT", []);
         Ok(IndexStore { conn: Mutex::new(conn) })
     }
 
@@ -56,13 +60,14 @@ impl IndexStore {
     pub fn upsert_session(&self, s: &SessionMeta, cloud_status: &str, cloud_url: &str) -> Result<(), String> {
         self.lock()
             .execute(
-                "INSERT INTO sessions(id, provider, native_id, project_path, title, started_at, updated_at, message_count, source, cloud_status, cloud_url)
-                 VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
+                "INSERT INTO sessions(id, provider, native_id, project_path, title, started_at, updated_at, message_count, source, cloud_status, cloud_url, project_kind, project_name)
+                 VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)
                  ON CONFLICT(id) DO UPDATE SET
                    title=excluded.title, updated_at=excluded.updated_at, message_count=excluded.message_count,
                    project_path=excluded.project_path, started_at=excluded.started_at,
-                   cloud_status=excluded.cloud_status, cloud_url=excluded.cloud_url",
-                params![s.id, s.provider, s.native_id, s.project_path, s.title, s.started_at.unwrap_or(0), s.updated_at.unwrap_or(0), s.message_count, s.source, cloud_status, cloud_url],
+                   cloud_status=excluded.cloud_status, cloud_url=excluded.cloud_url,
+                   project_kind=excluded.project_kind, project_name=excluded.project_name",
+                params![s.id, s.provider, s.native_id, s.project_path, s.title, s.started_at.unwrap_or(0), s.updated_at.unwrap_or(0), s.message_count, s.source, cloud_status, cloud_url, s.project_kind, s.project_name],
             )
             .map(|_| ())
             .map_err(|e| e.to_string())
@@ -113,7 +118,7 @@ impl IndexStore {
             next_param += 2;
         }
         let sql = format!(
-            "SELECT id, provider, native_id, project_path, title, started_at, updated_at, message_count, source FROM sessions {} ORDER BY updated_at DESC LIMIT 500",
+            "SELECT id, provider, native_id, project_path, title, started_at, updated_at, message_count, source, project_kind, project_name FROM sessions {} ORDER BY updated_at DESC LIMIT 500",
             if conditions.is_empty() { String::new() } else { format!("WHERE {}", conditions.join(" AND ")) }
         );
         let conn = self.lock();
@@ -135,7 +140,7 @@ impl IndexStore {
     pub fn get_session(&self, id: &str) -> Option<SessionMeta> {
         let conn = self.lock();
         conn.query_row(
-            "SELECT id, provider, native_id, project_path, title, started_at, updated_at, message_count, source FROM sessions WHERE id = ?1",
+            "SELECT id, provider, native_id, project_path, title, started_at, updated_at, message_count, source, project_kind, project_name FROM sessions WHERE id = ?1",
             params![id],
             row_to_session,
         )
@@ -156,7 +161,7 @@ impl IndexStore {
         let conn = self.lock();
         let mut st = conn
             .prepare(
-                "SELECT s.id, s.provider, s.native_id, s.project_path, s.title, s.started_at, s.updated_at, s.message_count, s.source,
+                "SELECT s.id, s.provider, s.native_id, s.project_path, s.title, s.started_at, s.updated_at, s.message_count, s.source, s.project_kind, s.project_name,
                         f.seq, snippet(messages_fts, 0, '<<', '>>', '…', 12) AS snip
                  FROM messages_fts f JOIN sessions s ON s.id = f.session_id
                  WHERE messages_fts MATCH ?1 ORDER BY s.updated_at DESC LIMIT ?2",
@@ -166,8 +171,8 @@ impl IndexStore {
             .query_map(params![fts_query, limit as i64], |r| {
                 Ok(SearchHit {
                     session: row_to_session(r)?,
-                    seq: r.get(9)?,
-                    snippet: r.get(10)?,
+                    seq: r.get(11)?,
+                    snippet: r.get(12)?,
                 })
             })
             .map_err(|e| e.to_string())?;
@@ -179,7 +184,7 @@ impl IndexStore {
         let conn = self.lock();
         let mut st = conn
             .prepare(
-                "SELECT s.id, s.provider, s.native_id, s.project_path, s.title, s.started_at, s.updated_at, s.message_count, s.source,
+                "SELECT s.id, s.provider, s.native_id, s.project_path, s.title, s.started_at, s.updated_at, s.message_count, s.source, s.project_kind, s.project_name,
                         m.seq, substr(m.content_text, max(1, instr(m.content_text, ?1) - 40), 120)
                  FROM messages m JOIN sessions s ON s.id = m.session_id
                  WHERE m.content_text LIKE ?2 ORDER BY s.updated_at DESC LIMIT ?3",
@@ -189,8 +194,8 @@ impl IndexStore {
             .query_map(params![query, like, limit as i64], |r| {
                 Ok(SearchHit {
                     session: row_to_session(r)?,
-                    seq: r.get(9)?,
-                    snippet: r.get(10)?,
+                    seq: r.get(11)?,
+                    snippet: r.get(12)?,
                 })
             })
             .map_err(|e| e.to_string())?;
@@ -253,12 +258,18 @@ pub struct FileRecord {
     pub error: String,
 }
 
+fn leak_str(s: &str) -> &'static str {
+    Box::leak(s.to_string().into_boxed_str())
+}
+
 fn row_to_session(r: &rusqlite::Row) -> rusqlite::Result<SessionMeta> {
     Ok(SessionMeta {
         id: r.get(0)?,
         provider: leak_provider(r.get::<_, String>(1)?.as_str()),
         native_id: r.get(2)?,
         project_path: r.get(3)?,
+        project_kind: leak_str(r.get::<_, String>(9)?.as_str()),
+        project_name: r.get(10)?,
         title: r.get(4)?,
         started_at: Some(r.get(5)?).filter(|t| *t > 0),
         updated_at: Some(r.get(6)?).filter(|t| *t > 0),
@@ -311,6 +322,8 @@ mod tests {
             provider,
             native_id: id.into(),
             project_path: "/p".into(),
+            project_kind: crate::providers::PROJECT_WORKSPACE,
+            project_name: None,
             title: title.into(),
             started_at: None,
             updated_at: Some(1),

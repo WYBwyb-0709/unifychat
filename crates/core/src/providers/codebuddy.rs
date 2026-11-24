@@ -48,11 +48,19 @@ impl Provider for CodeBuddyProvider {
                 let native_id = fp.file_stem().unwrap_or_default().to_string_lossy().to_string();
                 let meta = read_meta(&fp);
                 let Some(meta) = meta else { continue };
+                let (project_kind, project_name) = match meta.4 {
+                    Some(ref pn) if !pn.is_empty() => {
+                        (crate::providers::PROJECT_ORG, Some(pn.clone()))
+                    }
+                    _ => (crate::providers::PROJECT_WORKSPACE, None),
+                };
                 out.push(SessionMeta {
                     id: format!("{}:{}", CODEBUDDY, native_id),
                     provider: CODEBUDDY,
                     native_id,
                     project_path: project_path.clone(),
+                    project_kind,
+                    project_name,
                     title: meta.0,
                     started_at: meta.1,
                     updated_at: meta.2,
@@ -106,14 +114,26 @@ impl Provider for CodeBuddyProvider {
 }
 
 /// 轻量元数据读取（只取前若干行）
-fn read_meta(fp: &Path) -> Option<(String, Option<i64>, Option<i64>, usize)> {
+fn read_meta(fp: &Path) -> Option<(String, Option<i64>, Option<i64>, usize, Option<String>)> {
     let file = fs::File::open(fp).ok()?;
     let mut title = None;
     let mut started = None;
     let mut updated = None;
     let mut count = 0usize;
+    // WorkBuddy 生态：会话行可携带协作项目名（项目→任务两层结构）
+    let mut project_name = None;
     for line in BufReader::new(file).lines().map_while(Result::ok) {
         let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
+        if project_name.is_none() {
+            for key in ["projectName", "project", "project_name"] {
+                if let Some(pn) = v.get(key).and_then(|x| x.as_str()) {
+                    if !pn.is_empty() {
+                        project_name = Some(pn.to_string());
+                        break;
+                    }
+                }
+            }
+        }
         if v.get("type").and_then(|t| t.as_str()) == Some("summary") {
             if title.is_none() {
                 title = v.get("summary").and_then(|s| s.as_str()).map(String::from);
@@ -133,7 +153,13 @@ fn read_meta(fp: &Path) -> Option<(String, Option<i64>, Option<i64>, usize)> {
             }
         }
     }
-    Some((title.unwrap_or_else(|| "（无标题）".into()), started, updated, count))
+    Some((
+        title.unwrap_or_else(|| "（无标题）".into()),
+        started,
+        updated,
+        count,
+        project_name,
+    ))
 }
 
 pub(crate) fn parse_jsonl(fp: &Path) -> Vec<Message> {
