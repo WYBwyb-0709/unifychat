@@ -92,9 +92,18 @@ body::before {
 }
 
 .logo {
-  font-size: 16px; font-weight: 800; color: #fff; letter-spacing: .5px;
-  padding: 4px 8px 2px;
-  text-shadow: 0 1px 12px rgba(139,107,255,.65);
+  display: flex; align-items: center; gap: 10px;
+  padding: 4px 6px 2px;
+}
+.logo-mark {
+  filter: drop-shadow(0 3px 12px rgba(139,107,255,.55));
+  flex-shrink: 0;
+}
+.logo-text {
+  font-size: 17px; font-weight: 800; letter-spacing: .3px;
+  background: linear-gradient(120deg, #c9b6ff, #a88bff 45%, #8b6bff);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: #a88bff;
 }
 
 .sidebar nav { display: flex; flex-direction: column; gap: 4px; }
@@ -140,12 +149,20 @@ body::before {
   box-shadow: inset 0 1px 0 rgba(255,255,255,.14), var(--shadow-out);
 }
 
-.view { display: none; flex: 1; overflow-y: auto; padding: 18px 22px; }
+.view { display: none; flex: 1; overflow-y: auto; padding: 22px 26px; }
 .view.active { display: block; }
+
+/* 页面大标题（iOS 风格） */
+.page-head { display: flex; align-items: baseline; gap: 12px; margin: 2px 0 16px; }
+.page-head h1 {
+  font-size: 26px; font-weight: 800; letter-spacing: .2px; color: #fff;
+  text-shadow: 0 2px 18px rgba(139,107,255,.45);
+}
+.page-sub { font-size: 13px; color: var(--text-dim); font-weight: 500; }
 
 /* ============ 工具条 ============ */
 .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
-.toolbar h2 { font-size: 18px; font-weight: 700; color: #fff; text-shadow: 0 1px 14px rgba(139,107,255,.5); }
+.toolbar h2 { font-size: 22px; font-weight: 800; color: #fff; text-shadow: 0 2px 18px rgba(139,107,255,.45); }
 
 #searchBox, #injectTask, .settings-form input, #filterProvider, #injectTarget {
   color: var(--text); border-radius: var(--radius-pill);
@@ -193,11 +210,11 @@ select { -webkit-appearance: none; appearance: none; padding-right: 14px; }
 .btn.ghost { background: rgba(255,255,255,.07); }
 
 /* ============ 会话列表：玻璃卡 ============ */
-.session-list { display: flex; flex-direction: column; gap: 10px; }
+.session-list { display: flex; flex-direction: column; gap: 12px; max-width: 880px; }
 
 .session-item {
-  display: flex; align-items: center; gap: 12px; padding: 13px 18px;
-  border-radius: var(--radius); cursor: pointer;
+  display: flex; flex-direction: column; gap: 7px; padding: 15px 20px 14px;
+  border-radius: 18px; cursor: pointer;
   transition: transform .2s var(--ease), border-color .2s, box-shadow .25s, background .2s;
 }
 .session-item:hover {
@@ -208,8 +225,24 @@ select { -webkit-appearance: none; appearance: none; padding-right: 14px; }
 }
 .session-item:active { transform: scale(.985); transition-duration: .07s; }
 
+.si-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.si-time { margin-left: auto; flex-shrink: 0; font-size: 11.5px; color: rgba(220,214,255,.55); font-variant-numeric: tabular-nums; }
+
+/* 项目概念标签：工作区（本地路径语境） / 项目（协作容器语境） */
+.pk {
+  flex-shrink: 0; font-size: 10px; font-weight: 700; letter-spacing: .5px;
+  padding: 1.5px 8px; border-radius: 999px; color: #cfc4ff;
+  background: rgba(139,107,255,.16);
+  border: 1px solid rgba(180,155,255,.28);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14);
+}
+.pk-val {
+  font-size: 12px; color: #cfc8ea; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.si-top .badge.cloud { margin-left: 2px; }
+
 .badge {
-  font-size: 11px; padding: 4px 11px; border-radius: var(--radius-pill); flex-shrink: 0;
+  font-size: 10.5px; padding: 3px 10px; border-radius: var(--radius-pill); flex-shrink: 0;
   font-weight: 700; letter-spacing: .3px; color: #fff;
   /* WorkBuddy：绿 */
   background: linear-gradient(135deg, rgba(52,199,89,.88), rgba(36,158,73,.62));
@@ -241,19 +274,8 @@ select { -webkit-appearance: none; appearance: none; padding-right: 14px; }
   box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 3px 10px rgba(240,150,60,.35);
 }
 
-.session-main { flex: 1; min-width: 0; }
-.session-title { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.session-meta { font-size: 12px; color: var(--text-dim); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
-
-/* 项目概念标签：工作区（本地路径语境） / 项目（协作容器语境） */
-.pk {
-  flex-shrink: 0; font-size: 10px; font-weight: 700; letter-spacing: .5px;
-  padding: 1px 7px; border-radius: 999px; color: #cfc4ff;
-  background: rgba(139,107,255,.16);
-  border: 1px solid rgba(180,155,255,.28);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.14);
-}
-.session-item .badge { margin-right: 2px; }
+.session-title { font-size: 15px; font-weight: 700; letter-spacing: .1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-meta { font-size: 12px; color: var(--text-dim); }
 
 /* ============ 时间线：玻璃气泡 ============ */
 .timeline { display: flex; flex-direction: column; gap: 12px; padding-bottom: 40px; }

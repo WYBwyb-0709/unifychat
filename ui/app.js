@@ -126,20 +126,24 @@ setInterval(() => { if (!$('view-detail').classList.contains('active')) refresh(
 
 function renderSessions() {
   const list = $('sessionList');
+  const countEl = $('sessCount');
+  if (countEl) countEl.textContent = state.sessions.length ? `${state.sessions.length} 个会话` : '';
   if (!state.sessions.length) { list.innerHTML = '<div class="empty">暂无会话。点击「刷新」扫描四个工具的本地数据。</div>'; return; }
   list.innerHTML = '';
   for (const s of state.sessions) {
     const el = document.createElement('div');
     el.className = 'session-item';
     el.innerHTML = `
-      <span class="badge ${s.provider}">${PROVIDER_LABEL[s.provider] || s.provider}</span>
-      ${s.cloudStatus && s.cloudStatus !== 'none' ? '<span class="badge cloud">云端</span>' : ''}
-      <div class="session-main">
-        <div class="session-title">${esc(s.title)}</div>
-        <div class="session-meta">${s.projectKind === 'project'
-          ? `<span class="pk">项目</span>${esc(s.projectName || '未命名项目')}`
-          : `<span class="pk">工作区</span>${esc(s.projectPath || '未知路径')}`} · ${s.messageCount || 0} 条 · ${fmtTime(s.updatedAt)}</div>
-      </div>`;
+      <div class="si-top">
+        <span class="badge ${s.provider}">${PROVIDER_LABEL[s.provider] || s.provider}</span>
+        ${s.cloudStatus && s.cloudStatus !== 'none' ? '<span class="badge cloud">云端</span>' : ''}
+        ${s.projectKind === 'project'
+          ? `<span class="pk">项目</span><span class="pk-val">${esc(s.projectName || '未命名项目')}</span>`
+          : `<span class="pk">工作区</span><span class="pk-val">${esc(s.projectPath || '未知路径')}</span>`}
+        <span class="si-time">${fmtTime(s.updatedAt)}</span>
+      </div>
+      <div class="session-title">${esc(s.title)}</div>
+      <div class="session-meta">${s.messageCount || 0} 条消息</div>`;
     el.addEventListener('click', () => openDetail(s.id));
     list.appendChild(el);
   }
