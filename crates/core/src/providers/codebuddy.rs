@@ -1,4 +1,4 @@
-//! CodeBuddy / WorkBuddy 适配器：~/.codebuddy/projects/<URL编码项目路径>/<sessionId>.jsonl
+//! WorkBuddy 适配器（CLI 命令仍为 codebuddy）：~/.codebuddy/projects/<URL编码项目路径>/<sessionId>.jsonl
 use super::{LaunchSpec, Provider, SessionMeta, CODEBUDDY};
 use crate::common::{normalize_line, title_from, Message};
 use crate::paths;
@@ -6,15 +6,15 @@ use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
-pub struct CodeBuddyProvider;
+pub struct WorkBuddyProvider;
 
 fn cmd() -> String {
     crate::config().cmd_codebuddy.clone().unwrap_or_else(|| "codebuddy".into())
 }
 
-impl Provider for CodeBuddyProvider {
+impl Provider for WorkBuddyProvider {
     fn id(&self) -> &'static str { CODEBUDDY }
-    fn label(&self) -> &'static str { "CodeBuddy / WorkBuddy" }
+    fn label(&self) -> &'static str { "WorkBuddy" }
 
     fn detect(&self) -> paths::Availability {
         let root = paths::codebuddy_root(&crate::config());

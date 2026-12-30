@@ -1,6 +1,8 @@
 # UnifyChat（Rust 版）—— 跨 AI 编程工具会话聚合器
 
-用 **Rust + Tauri** 重写的 UnifyChat（原 Electron/JS 版已保留在 `/workspace/unifychat` 作参考）。把电脑上 **WorkBuddy/CodeBuddy、Trae、DeepSeek Harness (DSH)、OpenCode** 四个 AI 编程工具的对话聚合到一个桌面应用：统一浏览/搜索、一键跳回原工具继续、跨工具迁移上下文、云端项目文件自动下载（含积分不足中断的用户选择处理）。
+用 **Rust + Tauri** 重写的 UnifyChat（原 Electron/JS 版已保留在 `/workspace/unifychat` 作参考）。把电脑上 **WorkBuddy（CLI 命令仍为 codebuddy）、Trae、DeepSeek Harness (DSH)、OpenCode** 四个 AI 编程工具的对话聚合到一个桌面应用：统一浏览/搜索、一键跳回原工具继续、跨工具迁移上下文、云端项目文件自动下载（含积分不足中断的用户选择处理）。
+
+> 注：CodeBuddy 已并入 WorkBuddy，本项目将其数据目录（`~/.codebuddy`）作为 WorkBuddy 的数据源解析，界面统一显示为 WorkBuddy；provider 内部 id `codebuddy` 沿用历史存储值以保持索引库兼容。
 
 ## 为什么是 Rust
 
@@ -26,7 +28,7 @@ crates/core/            纯 Rust 核心库（无 UI 依赖，可独立测试）
 ├── common.rs           消息规范化（统一 Message/Role/Block 模型，手写 ISO8601 解析零 chrono）
 ├── paths.rs            四工具数据路径（Windows 优先 + Config 覆盖）
 ├── providers/
-│   ├── codebuddy.rs    ~/.codebuddy/projects/<URL编码项目>/<id>.jsonl
+│   ├── codebuddy.rs    WorkBuddy：~/.codebuddy/projects/<URL编码项目>/<id>.jsonl
 │   ├── trae.rs         SQLCipher 加密库 + 旧版 state.vscdb 双模式（四级降级链）
 │   ├── dsh.rs          ~/.dsh/sessions/*.jsonl（宽松 schema）
 │   └── opencode.rs     opencode.db（列名嗅探）+ 旧版 JSON 双模式
@@ -69,7 +71,17 @@ ui/                     复用 HTML/CSS，app.js 胶水层（无 Tauri 时自动
 ```powershell
 cargo tauri build   # 产出 NSIS 安装包
 ```
-数据路径自动适配（`%APPDATA%\Trae CN\...`、`%USERPROFILE%\.codebuddy\...` 等）；Trae 新版加密库需在设置页粘贴密钥（`x'<64位hex>'`，MyToken 等社区工具可从内存提取一次）。开发/测试可用 `UNIFY_CODEBUDDY_HOME` 等环境变量重定向。
+数据路径自动适配（`%APPDATA%\Trae CN\...`、`%USERPROFILE%\.codebuddy\...` 等）；Trae 新版加密库需在设置页粘贴密钥（`x'<64位hex>'`，MyToken 等社区工具可从内存提取一次）。
+
+开发/测试环境变量重定向（优先级：设置页配置 > 环境变量 > 默认路径）：
+
+| 环境变量 | 作用 |
+|---|---|
+| `UNIFY_CODEBUDDY_HOME` | WorkBuddy 数据目录（默认 `~/.codebuddy`） |
+| `UNIFY_DSH_HOME` | DSH 会话目录（默认 `~/.dsh`） |
+| `UNIFY_OPENCODE_HOME` | OpenCode 数据目录（默认 `~/.local/share/opencode`） |
+| `UNIFY_TRAE_ROOTS` | Trae 产品族根目录（`:` 分隔多个） |
+| `UNIFY_TRAE_KEY` | Trae 加密库解密密钥（64 位 hex） |
 
 ## 隐私
 
@@ -79,6 +91,6 @@ cargo tauri build   # 产出 NSIS 安装包
 
 本项目以 [MIT License](LICENSE) 开源。注意事项：
 
-- UnifyChat 是独立的第三方工具，与 WorkBuddy/CodeBuddy、Trae、DeepSeek、OpenCode 均无官方关联，各工具名称与徽标仅用于标识支持的数据源
+- UnifyChat 是独立的第三方工具，与 WorkBuddy、Trae、DeepSeek、OpenCode 均无官方关联，各工具名称与徽标仅用于标识支持的数据源
 - 各工具会话格式无公开规范，适配基于对本地数据格式的逆向观察，工具升级可能导致解析失效（欢迎 Issue/PR）
 - 参与/复刻时请勿把本机真实会话数据、密钥（如 Trae 解密密钥）提交进仓库；测试一律使用 `fixtures/` 下的脱敏样例

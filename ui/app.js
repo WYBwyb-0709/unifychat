@@ -3,7 +3,7 @@
 const $ = (id) => document.getElementById(id);
 const state = { sessions: [], providerStatus: [], current: null, filter: { provider: '', query: '' } };
 
-const PROVIDER_LABEL = { codebuddy: 'CodeBuddy', trae: 'Trae', dsh: 'DSH', opencode: 'OpenCode' };
+const PROVIDER_LABEL = { codebuddy: 'WorkBuddy', trae: 'Trae', dsh: 'DSH', opencode: 'OpenCode' };
 
 // ---- Tauri 桥接：withGlobalTauri 模式下 window.__TAURI__.core.invoke ----
 function makeInvokeApi() {
@@ -75,7 +75,7 @@ function createMockApi() {
     openExternal: async () => { },
     openPath: async () => { },
     providerStatus: async () => [
-      { id: 'codebuddy', label: 'CodeBuddy / WorkBuddy', available: true },
+      { id: 'codebuddy', label: 'WorkBuddy', available: true },
       { id: 'trae', label: 'Trae / TRAE SOLO', available: true },
       { id: 'dsh', label: 'DeepSeek Harness', available: true },
       { id: 'opencode', label: 'OpenCode', available: false },

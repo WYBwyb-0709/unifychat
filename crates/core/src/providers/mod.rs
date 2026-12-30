@@ -7,7 +7,7 @@ pub mod trae;
 use crate::common::Message;
 use serde::Serialize;
 
-pub const CODEBUDDY: &str = "codebuddy";
+pub const CODEBUDDY: &str = "codebuddy"; // provider id 沿用历史存储值；展示名为 WorkBuddy
 pub const TRAE: &str = "trae";
 pub const DSH: &str = "dsh";
 pub const OPENCODE: &str = "opencode";
@@ -21,7 +21,7 @@ pub struct SessionMeta {
     /// 工作区路径（kind=workspace 时有效）
     pub project_path: String,
     /// 项目概念类型：
-    /// - "workspace": 本地开发工作区路径（Trae/OpenCode/DSH/CodeBuddy CLI——
+    /// - "workspace": 本地开发工作区路径（Trae/OpenCode/DSH/WorkBuddy CLI——
     ///   会话与打开的文件夹绑定）
     /// - "project": 协作项目容器（WorkBuddy——项目是团队协作阵地上层，
     ///   承载名称/指令/连接器/专家/技能，任务(会话)从属于项目）
@@ -74,7 +74,7 @@ pub trait Provider: Send + Sync {
 /// 四个适配器的统一注册入口
 pub fn all_providers() -> Vec<Box<dyn Provider>> {
     vec![
-        Box::new(codebuddy::CodeBuddyProvider),
+        Box::new(codebuddy::WorkBuddyProvider),
         Box::new(trae::TraeProvider),
         Box::new(dsh::DshProvider),
         Box::new(opencode::OpenCodeProvider),

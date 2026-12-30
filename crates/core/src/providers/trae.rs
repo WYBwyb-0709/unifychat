@@ -126,6 +126,9 @@ fn resolved_key(cfg: &crate::Config) -> Option<String> {
     if let Some(k) = cfg.trae_key.clone() {
         return Some(k);
     }
+    if let Some(k) = paths::trae_key_env() {
+        return Some(k);
+    }
     for root in paths::trae_roots(cfg) {
         let db = root.join("ModularData").join("ai-agent").join("database.db");
         if db.exists() {

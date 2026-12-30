@@ -18,6 +18,12 @@ fn override_or(cfg: &Config, key: &str, default: PathBuf) -> PathBuf {
     cfg.path_overrides.get(key).map(PathBuf::from).unwrap_or(default)
 }
 
+/// 测试/CI 环境变量重定向：UNIFY_CODEBUDDY_HOME / UNIFY_DSH_HOME /
+/// UNIFY_OPENCODE_HOME / UNIFY_TRAE_ROOTS / UNIFY_TRAE_KEY
+fn env_path(key: &str) -> Option<PathBuf> {
+    std::env::var(key).ok().filter(|s| !s.is_empty()).map(PathBuf::from)
+}
+
 pub fn home() -> PathBuf {
     std::env::var("USERPROFILE")
         .or_else(|_| std::env::var("HOME"))
@@ -42,25 +48,43 @@ pub fn appdata_dir(name: &str) -> PathBuf {
 }
 
 pub fn codebuddy_root(cfg: &Config) -> PathBuf {
-    override_or(cfg, "codebuddy", home().join(".codebuddy"))
+    override_or(cfg, "codebuddy",
+        env_path("UNIFY_CODEBUDDY_HOME").unwrap_or_else(|| home().join(".codebuddy")))
 }
 
 pub fn dsh_root(cfg: &Config) -> PathBuf {
     override_or(cfg, "dsh", {
-        std::env::var("DSH_HOME").map(PathBuf::from).unwrap_or_else(|_| home().join(".dsh"))
+        env_path("UNIFY_DSH_HOME")
+            .or_else(|| std::env::var("DSH_HOME").ok().filter(|s| !s.is_empty()).map(PathBuf::from))
+            .unwrap_or_else(|| home().join(".dsh"))
     })
 }
 
 pub fn opencode_root(cfg: &Config) -> PathBuf {
-    override_or(cfg, "opencode", home().join(".local").join("share").join("opencode"))
+    override_or(cfg, "opencode",
+        env_path("UNIFY_OPENCODE_HOME").unwrap_or_else(|| home().join(".local").join("share").join("opencode")))
 }
 
 /// Trae 产品族根目录：Trae CN / TRAE SOLO CN / Trae（三个都可能存在）
 pub fn trae_roots(cfg: &Config) -> Vec<PathBuf> {
     if let Some(v) = cfg.path_overrides.get("trae") {
-        return v.split(if cfg!(windows) { ';' } else { ':' }).filter(|s| !s.is_empty()).map(PathBuf::from).collect();
+        return split_roots(v);
+    }
+    if let Ok(v) = std::env::var("UNIFY_TRAE_ROOTS") {
+        if !v.is_empty() {
+            return split_roots(&v);
+        }
     }
     ["Trae CN", "TRAE SOLO CN", "Trae"].iter().map(|n| appdata_dir(n)).collect()
+}
+
+fn split_roots(v: &str) -> Vec<PathBuf> {
+    v.split(if cfg!(windows) { ';' } else { ':' }).filter(|s| !s.is_empty()).map(PathBuf::from).collect()
+}
+
+/// Trae 解密密钥：设置页配置优先，其次 UNIFY_TRAE_KEY 环境变量
+pub fn trae_key_env() -> Option<String> {
+    std::env::var("UNIFY_TRAE_KEY").ok().filter(|s| !s.is_empty())
 }
 
 pub fn exists(p: &PathBuf) -> bool { p.exists() }

@@ -18,10 +18,10 @@ fn main() {
         println!("resume: {} {:?}", spec.exe, spec.args);
     }
 
-    println!("=== CodeBuddy（真实 ~/.codebuddy）===");
-    let cbc = unifychat_core::providers::codebuddy::CodeBuddyProvider;
+    println!("=== WorkBuddy（真实 ~/.codebuddy）===");
+    let cbc = unifychat_core::providers::codebuddy::WorkBuddyProvider;
     let cs = cbc.list_sessions();
-    println!("CodeBuddy list_sessions: {} 条", cs.len());
+    println!("WorkBuddy list_sessions: {} 条", cs.len());
     for s in cs.iter().take(5) {
         println!("  [{}] {} | project={} | msgs={}", s.native_id, s.title, s.project_path, s.message_count);
     }
@@ -34,6 +34,26 @@ fn main() {
         }
         let spec = cbc.resume_spec(s).unwrap();
         println!("resume: {} {:?}", spec.exe, spec.args);
+    }
+
+    println!("=== Trae（真实加密库 / UNIFY_TRAE_ROOTS + UNIFY_TRAE_KEY）===");
+    let tr = unifychat_core::providers::trae::TraeProvider;
+    let avail = tr.detect();
+    println!("detect: available={} encrypted={} roots={:?}", avail.available, avail.encrypted, avail.roots);
+    let ts = tr.list_sessions();
+    println!("Trae list_sessions: {} 条", ts.len());
+    for s in ts.iter().take(5) {
+        println!("  [{}] {} | project={} | msgs={}", s.native_id, s.title, s.project_path, s.message_count);
+    }
+    if let Some(s) = ts.iter().max_by_key(|s| s.message_count) {
+        if s.message_count > 0 {
+            let msgs = tr.read_session(&s.native_id);
+            println!("read_session({}): {} 条消息（SQLCipher 解密）", s.native_id, msgs.len());
+            for m in msgs.iter().take(2) {
+                let preview: String = m.text.replace('\n', " ").chars().take(50).collect();
+                println!("  #{} {:?}: {}", m.seq, m.role, preview);
+            }
+        }
     }
 
     println!("=== DeepSeek Harness ===");

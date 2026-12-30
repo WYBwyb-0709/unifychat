@@ -47,17 +47,18 @@ body {
   overflow: hidden;
 }
 
-/* 深景光斑：给玻璃提供可折射的色彩（Liquid Glass 的关键） */
+/* 深景光斑：给玻璃提供可折射的色彩（Liquid Glass 的关键）。
+   主题收敛为紫色单色系：仅靠明度与透明度分层，避免多彩显花 */
 body::before {
   content: "";
   position: fixed; inset: 0; z-index: -1;
   background:
-    radial-gradient(640px 480px at 6% 0%,    rgba(139,107,255,.55), transparent 64%),
-    radial-gradient(720px 560px at 98% 8%,   rgba(64,120,255,.40), transparent 64%),
-    radial-gradient(600px 520px at 92% 94%,  rgba(255,90,160,.32), transparent 62%),
-    radial-gradient(760px 620px at 38% 112%, rgba(46,220,190,.24), transparent 66%),
-    radial-gradient(460px 380px at 55% 35%,  rgba(150,80,255,.14), transparent 70%),
-    linear-gradient(180deg, #191430 0%, #120f1f 45%, #0d0a18 100%);
+    radial-gradient(640px 480px at 6% 0%,    rgba(139,92,246,.40), transparent 64%),
+    radial-gradient(720px 560px at 98% 8%,   rgba(109,70,235,.28), transparent 64%),
+    radial-gradient(600px 520px at 92% 94%,  rgba(88,52,215,.24), transparent 62%),
+    radial-gradient(760px 620px at 38% 112%, rgba(140,100,250,.18), transparent 66%),
+    radial-gradient(460px 380px at 55% 35%,  rgba(124,74,255,.12), transparent 70%),
+    linear-gradient(180deg, #171129 0%, #110e20 45%, #0d0a18 100%);
 }
 
 /* 玻璃通用类 */
