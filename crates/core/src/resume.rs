@@ -77,20 +77,25 @@ mod tests {
 
     #[test]
     fn launch_stub() {
-        // 用临时 stub 脚本验证 spawn 通路
-        let dir = tempfile::tempdir().unwrap();
-        let stub = dir.path().join("stub.sh");
-        let mut f = std::fs::File::create(&stub).unwrap();
-        writeln!(f, "#!/bin/sh\nexit 0").unwrap();
-        drop(f);
+        // 用临时 stub 验证 spawn 通路（跨平台：unix 用 sh 脚本，Windows 用 cmd.exe 内建）
         #[cfg(unix)]
-        {
+        let (exe, args) = {
+            let dir = tempfile::tempdir().unwrap();
+            let stub = dir.path().join("stub.sh");
+            let mut f = std::fs::File::create(&stub).unwrap();
+            writeln!(f, "#!/bin/sh\nexit 0").unwrap();
+            drop(f);
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
+            // tempdir 在 launch 结束前不能被回收：泄漏句柄
+            std::mem::forget(dir);
+            (stub.display().to_string(), vec![])
+        };
+        #[cfg(windows)]
+        let (exe, args) = ("cmd.exe".to_string(), vec!["/c".to_string(), "exit 0".to_string()]);
         let spec = LaunchSpec {
-            exe: stub.display().to_string(),
-            args: vec![],
+            exe,
+            args,
             cwd: None,
             needs_terminal: false,
             gui_only: false,

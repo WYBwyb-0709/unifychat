@@ -14,3 +14,8 @@ dist/bundle/
 *.db
 *.db-wal
 *.log
+
+# fixtures 测试数据白名单（*.db 为脱敏样例，需入库）
+!fixtures/**
+!fixtures/**/*.db
+!fixtures/**/*.db-wal
