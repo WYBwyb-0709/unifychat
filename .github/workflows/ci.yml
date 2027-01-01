@@ -44,6 +44,22 @@ jobs:
         shell: bash
         run: cargo build --release -p unifychat
 
+      - name: CLI headless smoke (--scan-json)
+        shell: bash
+        run: |
+          ./target/release/unifychat --scan-json --out scan.json || ./target/release/unifychat.exe --scan-json --out scan.json
+          python3 -c "
+import json, sys
+d = json.load(open('scan.json'))
+assert d['sessionCount'] == 0, 'runner 上不应有会话数据'
+assert d['providers'] and len(d['providers']) == 4, '应有 4 个 provider detect'
+print('CLI OK:', d['env'], '| providers:', len(d['providers']))
+" 2>/dev/null || powershell -Command "
+\$j = Get-Content scan.json -Raw | ConvertFrom-Json
+if (\$j.sessionCount -ne 0) { throw 'unexpected sessions' }
+Write-Host ('CLI OK: providers=' + \$j.providers.Count)
+"
+
       - name: Smoke run + screenshot (Windows, real GUI session)
         if: runner.os == 'Windows'
         shell: powershell
