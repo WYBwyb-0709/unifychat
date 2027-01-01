@@ -83,6 +83,17 @@ cargo tauri build   # 产出 NSIS 安装包
 | `UNIFY_TRAE_ROOTS` | Trae 产品族根目录（`:` 分隔多个） |
 | `UNIFY_TRAE_KEY` | Trae 加密库解密密钥（64 位 hex） |
 
+### CLI headless 自检（跨环境验证）
+
+不开 GUI、直接输出聚合结果与环境指纹，用于在不同 Windows/macOS/Linux 机器上自动化采集差异证据：
+
+```bash
+unifychat --scan-json --out scan.json   # 聚合 JSON + OS 版本 + WebView2 版本 + 四工具 detect 状态
+unifychat --export ./exports            # 全部会话导出 Markdown
+```
+
+配合仓库外的 `UnifyChat-环境自检.ps1`（Windows）/ `UnifyChat-环境自检-mac.sh`（macOS）一键采集报告。
+
 ## 隐私
 
 所有会话数据仅在本机处理与索引；注入操作会把上下文交给目标工具自身的模型服务（UI 已提示）；云端下载默认不自动触发。
