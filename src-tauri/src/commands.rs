@@ -291,6 +291,98 @@ fn open_with_system(target: &str) -> Result<(), String> {
     }
 }
 
+// ===== CLI headless 自检模式（跨环境自动化验证用，不开 GUI）=====
+
+/// 环境指纹：OS 版本 / WebView 运行时版本（决定 Liquid Glass 渲染效果）
+fn os_fingerprint() -> serde_json::Value {
+    let mut v = serde_json::json!({
+        "family": std::env::consts::FAMILY,
+        "os": std::env::consts::OS,
+        "arch": std::env::consts::ARCH,
+    });
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(out) = std::process::Command::new("cmd").args(["/c", "ver"]).output() {
+            v["osVersion"] = String::from_utf8_lossy(&out.stdout).trim().to_string().into();
+        }
+        // WebView2 运行时版本（回退渲染差异排查的关键指标）
+        if let Ok(out) = std::process::Command::new("reg").args(["query",
+            r"HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+            "/v", "pv"]).output() {
+            let s = String::from_utf8_lossy(&out.stdout);
+            if let Some(pv) = s.split_whitespace().last() {
+                v["webview2"] = pv.to_string().into();
+            }
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(out) = std::process::Command::new("sw_vers").output() {
+            v["osVersion"] = String::from_utf8_lossy(&out.stdout).trim().to_string().into();
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(out) = std::process::Command::new("uname").arg("-r").output() {
+            v["kernel"] = String::from_utf8_lossy(&out.stdout).trim().to_string().into();
+        }
+    }
+    v
+}
+
+/// `--scan-json [--out <file>]`：headless 扫描并以 JSON 输出聚合结果与环境指纹
+pub fn cli_scan_json(out_file: Option<&str>) -> i32 {
+    let a = app();
+    let _ = a.scanner.scan_once(&a.store);
+    let sessions = a.store.list_sessions(None, None, false).unwrap_or_default();
+    let status: Vec<unifychat_core::paths::Availability> =
+        a.providers.iter().map(|p| p.detect()).collect();
+    let total_msgs: usize = sessions.iter().map(|s| s.message_count).sum();
+    let doc = serde_json::json!({
+        "app": "unifychat",
+        "version": env!("CARGO_PKG_VERSION"),
+        "env": os_fingerprint(),
+        "indexDir": dirs_index().display().to_string(),
+        "providers": status,
+        "sessionCount": sessions.len(),
+        "totalMessages": total_msgs,
+        "sessions": sessions,
+    });
+    let text = serde_json::to_string_pretty(&doc).unwrap_or_default();
+    println!("{text}");
+    if let Some(f) = out_file {
+        match std::fs::write(f, &text) {
+            Ok(_) => eprintln!("已写入 {f}"),
+            Err(e) => { eprintln!("写文件失败 {f}: {e}"); return 2; }
+        }
+    }
+    0
+}
+
+/// `--export <dir>`：全部会话导出 Markdown（headless，配合自检脚本用）
+pub fn cli_export(dir: Option<&String>) -> i32 {
+    let Some(dir) = dir else { eprintln!("用法: unifychat --export <目录>"); return 2 };
+    let a = app();
+    let _ = a.scanner.scan_once(&a.store);
+    let sessions = a.store.list_sessions(None, None, false).unwrap_or_default();
+    let target = std::path::PathBuf::from(dir);
+    if let Err(e) = std::fs::create_dir_all(&target) {
+        eprintln!("创建目录失败: {e}");
+        return 2;
+    }
+    let mut ok = 0usize;
+    let mut fail = 0usize;
+    for s in &sessions {
+        let msgs = read_messages_of(s);
+        match migration::export_markdown(s, &msgs, &target) {
+            Ok(_) => ok += 1,
+            Err(e) => { eprintln!("导出 {} 失败: {e}", s.native_id); fail += 1; }
+        }
+    }
+    println!("导出完成: {ok} 成功, {fail} 失败 → {}", target.display());
+    if fail > 0 { 1 } else { 0 }
+}
+
 // 静默未使用告警
 #[allow(dead_code)]
 fn _t(m: Mutex<()>) {}

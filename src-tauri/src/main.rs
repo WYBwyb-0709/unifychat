@@ -6,6 +6,15 @@ mod commands;
 fn main() {
     // 环境变量覆盖（开发/测试）
     commands::init_config_from_env();
+    // CLI headless 自检模式（跨环境自动化验证，不走 GUI）
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--scan-json") {
+        let out = args.iter().position(|a| a == "--out").and_then(|p| args.get(p + 1)).map(String::as_str);
+        std::process::exit(commands::cli_scan_json(out));
+    }
+    if let Some(pos) = args.iter().position(|a| a == "--export") {
+        std::process::exit(commands::cli_export(args.get(pos + 1)));
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
